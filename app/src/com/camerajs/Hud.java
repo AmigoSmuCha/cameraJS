@@ -62,6 +62,9 @@ final class Hud extends View {
     // layout: the 4:3 picture, the full screen, the one showing now
     private final RectF photo = new RectF(), full = new RectF(), image = new RectF();
     private float topY, botY, astX, shutX, thumbX;
+    // the phone's status bar above everything (its height), and the bottom controls' sizes
+    private float insetTop, insetBottom;
+    private float shutR, thumbHalf, astHalf;
     private boolean fullFrame;
     private LinearGradient shadeTop, shadeBottom;
     private int shadeFor;
@@ -136,6 +139,14 @@ final class Hud extends View {
         invalidate();
     }
 
+    /** the status bar's and the navigation's heights: the layout keeps clear of them */
+    void setInsets(float top, float bottom) {
+        if (top == insetTop && bottom == insetBottom) return;
+        insetTop = top;
+        insetBottom = bottom;
+        place();
+    }
+
     /** the picture fills the screen (videos, 16:9 photos) */
     void setFull(boolean f) {
         if (f == fullFrame && image.width() > 0) return;
@@ -195,7 +206,7 @@ final class Hud extends View {
     Rect thumbRect() {
         int[] loc = new int[2];
         getLocationOnScreen(loc);
-        float s = 15 * dp;
+        float s = thumbHalf;
         return new Rect(Math.round(loc[0] + thumbX - s), Math.round(loc[1] + botY - s),
                 Math.round(loc[0] + thumbX + s), Math.round(loc[1] + botY + s));
     }
@@ -234,13 +245,24 @@ final class Hud extends View {
         float W = getWidth(), H = getHeight();
         if (W <= 0 || H <= 0) return;
         float ph = W * 4f / 3f;
-        float rest = Math.max(0, H - ph);
-        // a quarter of what is left above the picture (the top line), the rest below
-        float top = Math.round(rest * 0.25f);
+        // below the status bar: the top line, then the picture, the rest is the bottom panel
+        float rest = Math.max(0, H - insetTop - insetBottom - ph);
+        float band = Math.max(22 * dp, rest * 0.25f);
+        if (rest - band < 58 * dp) band = Math.max(18 * dp, rest - 58 * dp);
+        band = Math.round(band);
+        float top = insetTop + band;
         photo.set(0, top, W, top + ph);
-        topY = Math.max(top / 2f, 12 * dp);
-        botY = photo.bottom + (H - photo.bottom) / 2f;
-        if (H - photo.bottom < 64 * dp) botY = H - 40 * dp;
+        topY = insetTop + band / 2f;
+        float panel = H - insetBottom - photo.bottom;
+        botY = photo.bottom + panel / 2f;
+        if (panel < 48 * dp) {
+            botY = H - insetBottom - 34 * dp;
+            panel = 68 * dp;
+        }
+        // as large as the panel lets them be
+        shutR = Math.max(18 * dp, Math.min(22 * dp, panel / 2f - 5 * dp));
+        thumbHalf = Math.max(15 * dp, Math.min(20 * dp, panel / 2f - 7 * dp));
+        astHalf = Math.max(13 * dp, Math.min(17 * dp, panel / 2f - 7 * dp));
         float fh = W * 16f / 9f;
         full.set(0, (H - fh) / 2f, W, (H + fh) / 2f);
         if (full.top < 0) full.set((W - H * 9f / 16f) / 2f, 0, (W + H * 9f / 16f) / 2f, H);
@@ -487,9 +509,9 @@ final class Hud extends View {
     }
 
     private void drawBottom(Canvas c, Theme t, int cd) {
-        // the asterisk: six plain arms in the lamp colour
+        // the asterisk: six plain, bold arms in the lamp colour
         float s = zone == AST && pressed && menu == null ? 0.88f : 1f;
-        float arm = 14 * dp * s, half = 2.1f * dp * s;
+        float arm = astHalf * s, half = astHalf * 0.235f * s;
         fill.setColor(t.accent);
         for (int i = 0; i < 3; i++) {
             c.save();
@@ -503,20 +525,21 @@ final class Hud extends View {
         boolean down = zone == SHUTTER && pressed;
         line.setStrokeWidth(1.5f * dp);
         line.setColor(cd > 0 ? t.accent : t.text);
-        c.drawCircle(shutX, botY, 22 * dp - 0.75f * dp, line);
+        c.drawCircle(shutX, botY, shutR - 0.75f * dp, line);
+        float disc = shutR - 5 * dp;
         if (a.recording()) {
             fill.setColor(t.accent);
-            float q = 8 * dp;
+            float q = disc * 0.47f;
             r.set(shutX - q, botY - q, shutX + q, botY + q);
             c.drawRoundRect(r, 3 * dp, 3 * dp, fill);
         } else {
             fill.setColor(cd > 0 ? t.s2 : a.video() ? t.accent : t.text);
-            c.drawCircle(shutX, botY, down ? 15 * dp : 17 * dp, fill);
+            c.drawCircle(shutX, botY, down ? disc - 2 * dp : disc, fill);
         }
 
         // the last shot
         float ts = zone == THUMB && pressed ? 0.94f : 1f;
-        float q = 15 * dp * ts, rad = 7 * dp * ts;
+        float q = thumbHalf * ts, rad = thumbHalf * 0.4f * ts;
         r.set(thumbX - q, botY - q, thumbX + q, botY + q);
         if (thumb != null && !thumb.isRecycled()) {
             c.save();

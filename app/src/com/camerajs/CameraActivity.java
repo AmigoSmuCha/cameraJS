@@ -116,6 +116,18 @@ public class CameraActivity extends Activity implements Gl.Listener, Cam.Listene
         root.addView(pages, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
+        // the status bar stays (the phone shows it anyway); everything sits below it
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets in) {
+                int top = in.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top;
+                top = Math.max(top, in.getInsets(WindowInsets.Type.displayCutout()).top);
+                int bottom = in.getInsets(WindowInsets.Type.navigationBars()).bottom;
+                hud.setInsets(top, bottom);
+                pages.setPadding(0, top, 0, bottom);
+                return in;
+            }
+        });
         hideBars();
         hud.setFull(video || wide());
 
@@ -169,9 +181,12 @@ public class CameraActivity extends Activity implements Gl.Listener, Cam.Listene
 
     private void hideBars() {
         getWindow().setDecorFitsSystemWindows(false);
+        getWindow().setStatusBarColor(0);
+        getWindow().setNavigationBarColor(0);
         WindowInsetsController c = getWindow().getInsetsController();
         if (c != null) {
-            c.hide(WindowInsets.Type.systemBars());
+            c.show(WindowInsets.Type.statusBars());
+            c.hide(WindowInsets.Type.navigationBars());
             c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         }
     }
