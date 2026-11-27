@@ -20,6 +20,9 @@ package com.camerajs;
 final class Grade {
     private Grade() {}
 
+    // the filters after "no filter" are the themes' own, in Theme.ALL's order:
+    // filter i + 1 belongs to theme i (choosing one chooses the other)
+
     static final String[] NAMES = {"no filter", "clay", "parchment", "miasma", "graphite", "retrica"};
 
     // gain, tone, shadow, high, lo, top, fx

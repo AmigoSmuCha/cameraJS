@@ -94,6 +94,9 @@ public class CameraActivity extends Activity implements Gl.Listener, Cam.Listene
         timerIdx = Math.max(0, Math.min(TIMER_S.length - 1, L.getInt(this, "timer", 0)));
         grid = Math.max(0, Math.min(3, L.getInt(this, "grid", 0)));
         theme = Theme.get(this);
+        // a theme and its filter go together (the user, 2026-11-28): the theme decides
+        if (filter != 0) filter = Theme.index(theme.key) + 1;
+        L.putInt(this, "filter", filter);
         if (Intent.ACTION_MAIN.equals(getIntent().getAction()) || getIntent().getAction() == null) {
             // a plain launch keeps the mode; the camera shortcuts ask for one
         } else if ("android.media.action.VIDEO_CAMERA".equals(getIntent().getAction())) {
@@ -520,7 +523,14 @@ public class CameraActivity extends Activity implements Gl.Listener, Cam.Listene
         leds();
     }
 
+    /** a theme, and with it its filter */
     void chooseTheme(int i) {
+        i = Math.max(0, Math.min(Theme.ALL.length - 1, i));
+        if (i == themeIndex() && filter == i + 1) return;
+        chooseFilter(i + 1);
+    }
+
+    private void setThemeOnly(int i) {
         Theme t = Theme.ALL[Math.max(0, Math.min(Theme.ALL.length - 1, i))];
         if (t == theme) return;
         theme = t;
@@ -529,7 +539,17 @@ public class CameraActivity extends Activity implements Gl.Listener, Cam.Listene
         pages.setTheme(t);
     }
 
+    /** the theme's filter on or off (the theme stays) */
+    void setFilterOn(boolean on) {
+        chooseFilter(on ? themeIndex() + 1 : 0);
+    }
+
+    /**
+     * A filter, and with it its theme: 0 is no filter (the theme stays), i + 1
+     * is theme i's filter.
+     */
     void chooseFilter(final int f) {
+        if (f > 0) setThemeOnly(f - 1);
         if (f == filter) {
             hud.showFilter();
             return;
@@ -627,6 +647,8 @@ public class CameraActivity extends Activity implements Gl.Listener, Cam.Listene
         i.setDataAndType(u, mime);
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         i.setSourceBounds(from);
+        // the thumbnail's corners, so photosJS lands the photo back into the same shape
+        i.putExtra("com.photosjs.extra.RADIUS", hud.thumbRadius());
         i.setPackage("com.photosjs");
         try {
             startActivity(i);

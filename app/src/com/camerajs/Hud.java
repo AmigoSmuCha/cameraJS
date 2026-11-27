@@ -23,7 +23,7 @@ import java.util.Locale;
 /**
  * Everything over the picture, and every touch. The layout never moves:
  *
- *   top line     filter (tap: next, hold: theme) . time / zoom . quick setting
+ *   top line     theme + filter (tap: next, hold: the list) . time / zoom . quick setting
  *                (tap: as set, hold: the quick list)
  *   picture      tap: focus, drag up / down: exposure, sideways: filter,
  *                pinch: zoom
@@ -37,7 +37,8 @@ import java.util.Locale;
  */
 final class Hud extends View {
     private static final int NONE = 0, LEFT = 1, RIGHT = 2, AST = 3, SHUTTER = 4, THUMB = 5, IMAGE = 6;
-    static final int M_THEME = 1, M_QUICK = 2, M_MODE = 3, M_FILTER = 4;
+    // the top left's list is the themes with their filters (M_FILTER)
+    static final int M_QUICK = 2, M_MODE = 3, M_FILTER = 4;
     private static final long HOLD = 320, DWELL = 420;
 
     private final CameraActivity a;
@@ -211,6 +212,11 @@ final class Hud extends View {
                 Math.round(loc[0] + thumbX + s), Math.round(loc[1] + botY + s));
     }
 
+    /** the last shot's corner radius (photosJS lands the photo back into it) */
+    float thumbRadius() {
+        return thumbHalf * 0.4f;
+    }
+
     RectF image() {
         return image;
     }
@@ -247,8 +253,10 @@ final class Hud extends View {
         float ph = W * 4f / 3f;
         // below the status bar: the top line, then the picture, the rest is the bottom panel
         float rest = Math.max(0, H - insetTop - insetBottom - ph);
+        // the panel keeps at least 64 dp for the bigger buttons (the user, 2026-11-28);
+        // the top line gives way down to 18 dp
         float band = Math.max(22 * dp, rest * 0.25f);
-        if (rest - band < 58 * dp) band = Math.max(18 * dp, rest - 58 * dp);
+        if (rest - band < 64 * dp) band = Math.max(18 * dp, rest - 64 * dp);
         band = Math.round(band);
         float top = insetTop + band;
         photo.set(0, top, W, top + ph);
@@ -259,10 +267,11 @@ final class Hud extends View {
             botY = H - insetBottom - 34 * dp;
             panel = 68 * dp;
         }
-        // as large as the panel lets them be
-        shutR = Math.max(18 * dp, Math.min(22 * dp, panel / 2f - 5 * dp));
-        thumbHalf = Math.max(15 * dp, Math.min(20 * dp, panel / 2f - 7 * dp));
-        astHalf = Math.max(13 * dp, Math.min(17 * dp, panel / 2f - 7 * dp));
+        // as large as asked (2026-11-28: last shot +50 %, shutter and asterisk +20 %),
+        // as far as the panel lets them be
+        shutR = Math.max(18 * dp, Math.min(26.4f * dp, panel / 2f - 3 * dp));
+        thumbHalf = Math.max(15 * dp, Math.min(30 * dp, panel / 2f - 2 * dp));
+        astHalf = Math.max(13 * dp, Math.min(20.4f * dp, panel / 2f - 4 * dp));
         float fh = W * 16f / 9f;
         full.set(0, (H - fh) / 2f, W, (H + fh) / 2f);
         if (full.top < 0) full.set((W - H * 9f / 16f) / 2f, 0, (W + H * 9f / 16f) / 2f, H);
@@ -588,11 +597,6 @@ final class Hud extends View {
         m.armed = sticky;
         m.armY = lastY;
         switch (kind) {
-            case M_THEME:
-                m.items = new String[Theme.ALL.length];
-                for (int i = 0; i < Theme.ALL.length; i++) m.items[i] = Theme.ALL[i].name;
-                m.current = a.themeIndex();
-                break;
             case M_FILTER:
                 m.items = Grade.NAMES.clone();
                 m.current = a.filter();
@@ -703,10 +707,6 @@ final class Hud extends View {
     private void choose(Menu m, int i) {
         removeCallbacks(dwell);
         switch (m.kind) {
-            case M_THEME:
-                menu = null;
-                a.chooseTheme(i);
-                break;
             case M_FILTER:
                 menu = null;
                 a.chooseFilter(i);
@@ -812,7 +812,8 @@ final class Hud extends View {
         @Override
         public void run() {
             if (!pressed) return;
-            int kind = zone == LEFT ? M_THEME : zone == RIGHT ? M_QUICK : zone == AST ? M_MODE : 0;
+            // the top left holds the themes with their filters (and no filter)
+            int kind = zone == LEFT ? M_FILTER : zone == RIGHT ? M_QUICK : zone == AST ? M_MODE : 0;
             if (kind == 0) return;
             pressed = false;
             openMenu(kind, false);

@@ -3,7 +3,8 @@ package com.camerajs;
 import android.content.Context;
 
 /**
- * photosJS's first four themes (cameraJS keeps its own choice). A theme is six
+ * photosJS's first four themes and cornish acid as "retrica" (cameraJS keeps
+ * its own choice). Each theme comes with its filter: Grade's filter i + 1. A theme is six
  * roles; every other tone is derived from them: s1 (secondary text), s2 (hints),
  * s3 (barely-there marks), hair.
  */
@@ -41,6 +42,8 @@ final class Theme {
         new Theme("parchment", 0x1e1e1e, 0x282828, 0xcbb890, 0xfe8019, 0x458588, 0xcc241d),
         new Theme("miasma", 0x171412, 0x221d19, 0xd7c483, 0x83a598, 0xeca824, 0xc8553d),
         new Theme("graphite", 0x1b1b1b, 0x272727, 0xd8d8d8, 0xf5f5f5, 0xffe5cf, 0xd9826b),
+        // photosJS's "cornish acid", under the name of its filter (the user, 2026-11-28)
+        new Theme("retrica", 0x161818, 0x1f2121, 0xe2dbca, 0xef6f97, 0x65aca8, 0xf2c84b),
     };
 
     static int index(String key) {

@@ -251,7 +251,7 @@ final class Pages extends FrameLayout {
                 new String[]{"shutter", "off"}, "side", 0, null));
         r.add(new SettingsPage.Row() {
             public String label() { return "which key"; }
-            public String desc() { return "tap here, then press the key cameraJS should listen to"; }
+            public String desc() { return "tap its arrows, then press the key cameraJS should listen to"; }
             public String value() { return a.learning() ? "press it now" : "key " + a.sideKey(); }
             public void step(int dir) {
                 a.learnKey();
@@ -268,7 +268,7 @@ final class Pages extends FrameLayout {
                         a.onGridChanged();
                     }
                 }));
-        r.add(choice("top left tap", "holding it chooses the app theme",
+        r.add(choice("top left tap", "holding it lists the themes with their filters",
                 new String[]{"next filter", "filter list"}, "topLeft", 0, null));
 
         r.add(head("photo"));
@@ -303,11 +303,21 @@ final class Pages extends FrameLayout {
         r.add(head("look"));
         r.add(new SettingsPage.Row() {
             public String label() { return "theme"; }
-            public String desc() { return "cameraJS's own; holding the top left chooses it too"; }
+            public String desc() { return "cameraJS's own, with its filter; the top left chooses them too"; }
             public String value() { return a.theme().name; }
             public void step(int dir) {
                 int n = Theme.ALL.length;
                 a.chooseTheme((a.themeIndex() + dir + n) % n);
+                refresh();
+            }
+        });
+        r.add(new SettingsPage.Row() {
+            public String label() { return "filter"; }
+            public String desc() { return "the theme's own filter on the picture, or none"; }
+            public String value() { return a.filter() != 0 ? "on" : "off"; }
+            public void step(int dir) {
+                a.setFilterOn(a.filter() == 0);
+                refresh();
             }
         });
         r.add(choice("font", "for every word in cameraJS", Heading.NAMES, "heading", Heading.PLAIN,
@@ -397,7 +407,7 @@ final class Pages extends FrameLayout {
         r.add(choice("shows", "date, time, your words, or a mix", Watermark.SHOWS, "wmShow", 0, null));
         r.add(new SettingsPage.Row() {
             public String label() { return "your words"; }
-            public String desc() { return "tap to write them"; }
+            public String desc() { return "tap its arrows to write them"; }
             public String value() {
                 String w = Watermark.words(c);
                 return w.isEmpty() ? "none" : w;
@@ -406,14 +416,17 @@ final class Pages extends FrameLayout {
                 editWords();
             }
         });
-        r.add(choice("date", "how the date is written", Watermark.DATES, "wmDate", 0, null));
+        r.add(choice("date", "how the date is written; '26 11 27 as film cameras did", Watermark.DATES, "wmDate", 0, null));
         r.add(choice("time", "the clock's style", Watermark.TIMES, "wmTime", 0, null));
-        r.add(choice("font", "the photosJS faces, blocks first",
-                new String[]{"blocks", "plain", "alagard", "spaced caps", "thin blocks"}, "wmFont", 0, null));
+        r.add(choice("font", "the photosJS faces, then an old camera's: segments, dot matrix",
+                Watermark.FONTS, "wmFont", 0, null));
         r.add(choice("size", "of the photo's short side, so it reads alike", pct(Watermark.SIZES), "wmSize", 1, null));
         r.add(choice("place", "any corner, or low in the middle", Watermark.PLACES, "wmPlace", 0, null));
         r.add(choice("opacity", "how strongly it sits on the photo", pct(Watermark.ALPHAS), "wmAlpha", 2, null));
-        r.add(choice("colour", "cream and lamp follow the theme", Watermark.COLOURS, "wmColour", 0, null));
+        r.add(choice("colour", "cream and lamp follow the theme; then the old date stamps' lights",
+                Watermark.COLOURS, "wmColour", 0, null));
+        r.add(choice("finish", "a soft shade under it, a lamp's glow around it, or nothing",
+                Watermark.FINISHES, "wmFinish", 0, null));
         r.add(choice("in the viewfinder", "see it while you aim", new String[]{"hidden", "shown"}, "wmView", 0, null));
         r.add(choice("videos too", "stamped into videos as well", new String[]{"off", "on"}, "wmVideo", 1, null));
     }

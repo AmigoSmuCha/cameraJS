@@ -1,7 +1,8 @@
 # cameraJS
 
 A camera for the Unihertz Jelly Star, sibling of photosJS: the same quiet look,
-its own theme (clay, parchment, miasma, graphite), and photosJS one tap away.
+its own theme (clay, parchment, miasma, graphite, retrica), each with its own
+filter, and photosJS one tap away.
 
 Download `cameraJS.apk` from the newest release and open it to install. Every
 push to `main` builds a new release.
@@ -12,7 +13,7 @@ Nothing moves between photo and video; only the picture's size changes.
 
 | where | tap | hold |
 |---|---|---|
-| top left (the filter) | next filter (or the filter list, in settings) | choose the app theme |
+| top left (theme and filter) | the next one (or the list, in settings) | the list: no filter, clay, parchment, miasma, graphite, retrica |
 | top right (a quick setting) | one step of it: torch, timer, watermark, grid, settings, or the last one tweaked | the quick list: torch, timer, watermark, grid, settings; hold one for its values |
 | the picture | focus there | |
 | bottom left (the asterisk) | front / back camera | photo or video |
@@ -20,7 +21,7 @@ Nothing moves between photo and video; only the picture's size changes.
 | bottom right | the last shot, in photosJS (back returns here) | |
 
 On the picture: drag up or down for exposure, swipe sideways for the next
-filter, pinch to zoom. A held list opens as a straight row of pills: slide to
+theme and filter, pinch to zoom. A held list opens as a straight row of pills: slide to
 one and let go, or let go where you started and tap one.
 
 Photos are 4:3 under a thin top line (16:9, filling the screen, in settings);
@@ -35,13 +36,20 @@ videos fill the screen at 1080p or 720p, 30 frames a second.
 
 ## Filters and the watermark
 
-Five filters: none, clay, parchment, miasma, graphite. The same GL code grades
-the viewfinder, the video and the saved photo, so the file is what you saw.
+Each theme brings its filter: clay, parchment, miasma, graphite, and retrica
+(the 2016 selfie look, in cornish acid's colours). Choosing one chooses the
+other; "no filter" keeps the theme and leaves the picture as the camera sees
+it. The same GL code grades the viewfinder, the video and the saved photo, so
+the file is what you saw.
 
 The watermark (on by default: date and time in the blocks face, low right, 3 %
 of the photo's short side, 80 %) has its own page with a live preview: what it
-says (date, time, your words), the face, size, place, opacity, colour, and
-whether it shows in the viewfinder and goes into videos.
+says (date, time, your words), the face (the photosJS faces, or an old
+camera's: seven-segment date-back digits, a digicam's dot matrix), size,
+place, opacity, colour (the theme's, or the old stamps' date orange, amber,
+yellow, red, lcd green), finish (shadow, glow, flat), and whether it shows in
+the viewfinder and goes into videos. For a film camera's date back: segments,
+date orange, glow, date '26 11 27.
 
 Selfies are mirrored, live and saved (settings › mirror selfies).
 
