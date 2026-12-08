@@ -63,6 +63,9 @@ final class Gl {
     private volatile float filterMix;
     private volatile float frameAspect = 0.75f;
     private volatile boolean flip, paused, expect;
+    // y2k: the strip beside the split (Grade.STRIPS: 0 pixels, 1 blur, 2 clear), and a frame count for the grain
+    private volatile int strip;
+    private int frames;
     // the recorder: its rotation (portrait picture into a landscape buffer), the watermark
     private float[] recPos = {1, 0, 0, 1};
     private long tsOffset;
@@ -117,21 +120,9 @@ final class Gl {
         quad = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
         quad.put(new float[]{0, 0, 1, 0, 0, 1, 1, 1}).position(0);
 
-        progOes = program(VERT, "#extension GL_OES_EGL_image_external : require\n"
-                + "precision highp float;\n"
-                + "uniform samplerExternalOES uTexS;\n"
-                + "varying vec2 vTex;\nvarying vec2 vQ;\n"
-                + Grade.GLSL
-                + "void main() { gl_FragColor = vec4(grade(texture2D(uTexS, vTex).rgb, vQ), 1.0); }\n");
-        prog2d = program(VERT, "precision highp float;\n"
-                + "uniform sampler2D uTexS;\n"
-                + "varying vec2 vTex;\nvarying vec2 vQ;\n"
-                + Grade.GLSL
-                + "void main() { gl_FragColor = vec4(grade(texture2D(uTexS, vTex).rgb, vQ), 1.0); }\n");
-        progOver = program(VERT, "precision mediump float;\n"
-                + "uniform sampler2D uTexS;\nuniform float uAlpha;\n"
-                + "varying vec2 vTex;\nvarying vec2 vQ;\n"
-                + "void main() { gl_FragColor = texture2D(uTexS, vTex) * uAlpha; }\n");
+        progOes = program(Shaders.VERT_PICTURE, Shaders.fragPicture(true));
+        prog2d = program(Shaders.VERT_PICTURE, Shaders.fragPicture(false));
+        progOver = program(Shaders.VERT_OVER, Shaders.FRAG_OVER);
 
         int[] t = new int[1];
         GLES20.glGenTextures(1, t, 0);
@@ -151,21 +142,7 @@ final class Gl {
         listener.onTexture(st);
     }
 
-    // the quad's corners come in as 0..1; uRect places it (NDC), uPos turns it (the
-    // recorder), uCrop trims the picture to the place's shape, uFlip mirrors it
-    private static final String VERT =
-            "attribute vec2 aUv;\n"
-            + "uniform mat4 uTex;\nuniform vec4 uRect;\nuniform vec4 uPos;\n"
-            + "uniform vec2 uCrop;\nuniform float uFlip;\n"
-            + "varying vec2 vTex;\nvarying vec2 vQ;\n"
-            + "void main() {\n"
-            + "  vec2 p = mix(uRect.xy, uRect.zw, aUv);\n"
-            + "  vec2 uv = 0.5 + (aUv - 0.5) * uCrop;\n"
-            + "  uv.x = mix(uv.x, 1.0 - uv.x, uFlip);\n"
-            + "  vTex = (uTex * vec4(uv, 0.0, 1.0)).xy;\n"
-            + "  vQ = aUv;\n"
-            + "  gl_Position = vec4(uPos.x * p.x + uPos.y * p.y, uPos.z * p.x + uPos.w * p.y, 0.0, 1.0);\n"
-            + "}\n";
+    // the shaders' text is in Shaders: the picture (graded, maybe split) and the overlay
 
     private static int shader(int type, String src) {
         int s = GLES20.glCreateShader(type);
@@ -239,7 +216,13 @@ final class Gl {
         redraw();
     }
 
-    /** filter a, part way (mix) to filter b */
+    /** how the y2k strip looks (Grade.STRIPS) */
+    void setStrip(int s) {
+        strip = s;
+        redraw();
+    }
+
+    /** recipe a (an index of Grade.P), part way (mix) to recipe b */
     void setFilter(int a, int b, float mix) {
         filterA = a;
         filterB = b;
@@ -332,12 +315,12 @@ final class Gl {
      * The photo through a filter (and mirrored), off screen. Returns a new
      * bitmap; src is recycled. Called from a worker thread: it waits.
      */
-    Bitmap grade(final Bitmap src, final int filter, final boolean mirror) {
+    Bitmap grade(final Bitmap src, final int filter, final boolean mirror, final int side) {
         final Bitmap[] out = new Bitmap[1];
         sync(new Runnable() {
             @Override
             public void run() {
-                out[0] = gradeHere(src, filter, mirror);
+                out[0] = gradeHere(src, filter, mirror, side);
             }
         });
         return out[0];
@@ -395,6 +378,7 @@ final class Gl {
         }
         st.getTransformMatrix(texM);
         haveFrame = true;
+        frames = (frames + 1) % 4096;
         drawDisplay();
         if (rec != EGL14.EGL_NO_SURFACE) drawRecorder();
         if (expect) {
@@ -414,7 +398,8 @@ final class Gl {
         if (haveFrame && r.width() > 0 && r.height() > 0 && winW > 0 && winH > 0) {
             float[] ndc = {r.left / winW * 2 - 1, 1 - r.bottom / winH * 2,
                     r.right / winW * 2 - 1, 1 - r.top / winH * 2};
-            drawPicture(ndc, new float[]{1, 0, 0, 1}, crop(r.width() / r.height()), flip);
+            drawPicture(ndc, new float[]{1, 0, 0, 1}, crop(r.width() / r.height()), flip,
+                    r.width() / r.height(), Math.max(1f, r.width() / 736f));
         }
         EGL14.eglSwapBuffers(dpy, win);
     }
@@ -426,7 +411,8 @@ final class Gl {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
         // the portrait picture's shape (the buffer is turned)
         float shape = recW > recH ? recH / (float) recW : recW / (float) recH;
-        drawPicture(new float[]{-1, -1, 1, 1}, recPos, crop(shape), flip);
+        drawPicture(new float[]{-1, -1, 1, 1}, recPos, crop(shape), flip, shape,
+                Math.max(1f, Math.min(recW, recH) / 736f));
         if (wmTex != 0 && wmRect != null) {
             RectF m = wmRect;
             // 0..1 with y down -> NDC with y up
@@ -462,10 +448,13 @@ final class Gl {
         return fa > placeAspect ? new float[]{placeAspect / fa, 1} : new float[]{1, fa / placeAspect};
     }
 
-    private void drawPicture(float[] ndc, float[] pos, float[] crop, boolean mirror) {
+    private void drawPicture(float[] ndc, float[] pos, float[] crop, boolean mirror, float aspect, float grainPx) {
         GLES20.glUseProgram(progOes);
         bindQuad(progOes, ndc, pos, texM, crop, mirror);
         setGrade(progOes);
+        // the split shows once a cross-fade is past halfway to a y2k look (or not yet away from one)
+        boolean split = Grade.split(filterMix < 0.5f ? filterA : filterB);
+        setPictureLook(progOes, split, strip, aspect, (frames % 64) * 7.31f, grainPx);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTex);
         GLES20.glUniform1i(GLES20.glGetUniformLocation(progOes, "uTexS"), 0);
@@ -485,6 +474,14 @@ final class Gl {
 
     private void setGrade(int p) {
         setGrade(p, filterA, filterB, filterMix);
+    }
+
+    private static void setPictureLook(int p, boolean split, int side, float aspect, float time, float grainPx) {
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(p, "uSplit"), split ? 1f : 0f);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(p, "uSide"), side);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(p, "uAspect"), aspect);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(p, "uTime"), time);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(p, "uGrainPx"), grainPx);
     }
 
     private static void setGrade(int p, int a, int b, float mix) {
@@ -509,7 +506,7 @@ final class Gl {
         return t[0];
     }
 
-    private Bitmap gradeHere(Bitmap src, int filter, boolean mirror) {
+    private Bitmap gradeHere(Bitmap src, int filter, boolean mirror, int side) {
         if (src.getWidth() > maxTex || src.getHeight() > maxTex) {
             float s = maxTex / (float) Math.max(src.getWidth(), src.getHeight());
             Bitmap smaller = Bitmap.createScaledBitmap(src, Math.round(src.getWidth() * s),
@@ -519,8 +516,11 @@ final class Gl {
         }
         int w = src.getWidth(), hh = src.getHeight();
         EGL14.eglMakeCurrent(dpy, pbuf, pbuf, ctx);
+        Bitmap small = Bitmap.createScaledBitmap(src, Math.max(1, w / 8), Math.max(1, hh / 8), true);
         int inTex = texture(src);
         src.recycle();
+        int softTex = texture(small);
+        small.recycle();
         int[] t = new int[1];
         GLES20.glGenTextures(1, t, 0);
         int outTex = t[0];
@@ -538,6 +538,10 @@ final class Gl {
         GLES20.glUseProgram(prog2d);
         bindQuad(prog2d, new float[]{-1, -1, 1, 1}, new float[]{1, 0, 0, 1}, IDENTITY, new float[]{1, 1}, mirror);
         setGrade(prog2d, filter, filter, 0f);
+        setPictureLook(prog2d, Grade.split(filter), side, w / (float) hh, 0f, Math.max(1f, Math.min(w, hh) / 736f));
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE1);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, softTex);
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(prog2d, "uSoftS"), 1);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, inTex);
         GLES20.glUniform1i(GLES20.glGetUniformLocation(prog2d, "uTexS"), 0);
@@ -547,7 +551,7 @@ final class Gl {
         GLES20.glReadPixels(0, 0, w, hh, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, px);
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
         GLES20.glDeleteFramebuffers(1, fb, 0);
-        GLES20.glDeleteTextures(2, new int[]{inTex, outTex}, 0);
+        GLES20.glDeleteTextures(3, new int[]{inTex, outTex, softTex}, 0);
         Bitmap out = Bitmap.createBitmap(w, hh, Bitmap.Config.ARGB_8888);
         px.position(0);
         out.copyPixelsFromBuffer(px);

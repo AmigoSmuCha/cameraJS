@@ -268,7 +268,7 @@ final class Pages extends FrameLayout {
                         a.onGridChanged();
                     }
                 }));
-        r.add(choice("top left tap", "holding it lists the themes with their filters",
+        r.add(choice("top left tap", "holding it lists the themes with their filters, and y2k",
                 new String[]{"next filter", "filter list"}, "topLeft", 0, null));
 
         r.add(head("photo"));
@@ -357,6 +357,28 @@ final class Pages extends FrameLayout {
                 showMark();
             }
         });
+
+        r.add(head("y2k"));
+        Runnable y2kChanged = new Runnable() {
+            @Override
+            public void run() {
+                a.onY2kChanged();
+            }
+        };
+        String[] looks = new String[Grade.LOOKS.length + 1];
+        looks[0] = "every shot";
+        System.arraycopy(Grade.LOOKS, 0, looks, 1, Grade.LOOKS.length);
+        r.add(choice("look", "the 67 / 33 split's colour; 'every shot' gives the next photo another", looks, "y2kLook", 0, y2kChanged));
+        String[] strips = new String[Grade.STRIPS.length + 1];
+        strips[0] = "every shot";
+        System.arraycopy(Grade.STRIPS, 0, strips, 1, Grade.STRIPS.length);
+        r.add(choice("strip", "the squashed third beside the picture", strips, "y2kStrip", 0, y2kChanged));
+        r.add(choice("stickers", "how many land on each photo (on the saved photo, not the viewfinder)",
+                new String[]{"none", "1", "2", "3", "4", "5", "6"}, "y2kStickers", 3, null));
+        String[] sets = new String[Stickers.SET_NAMES.length + 1];
+        sets[0] = "every shot";
+        System.arraycopy(Stickers.SET_NAMES, 0, sets, 1, Stickers.SET_NAMES.length);
+        r.add(choice("sticker set", "each photo takes all its stickers from one set", sets, "y2kSet", 0, y2kChanged));
 
         r.add(head("back lights"));
         r.add(new SettingsPage.Row() {

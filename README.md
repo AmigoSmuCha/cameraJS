@@ -13,7 +13,7 @@ Nothing moves between photo and video; only the picture's size changes.
 
 | where | tap | hold |
 |---|---|---|
-| top left (theme and filter) | the next one (or the list, in settings) | the list: no filter, clay, parchment, miasma, graphite, retrica |
+| top left (theme and filter) | the next one (or the list, in settings) | the list: no filter, clay, parchment, miasma, graphite, retrica, y2k |
 | top right (a quick setting) | one step of it: torch, timer, watermark, grid, settings, or the last one tweaked | the quick list: torch, timer, watermark, grid, settings; hold one for its values |
 | the picture | focus there | |
 | bottom left (the asterisk) | front / back camera | photo or video |
@@ -26,6 +26,26 @@ one and let go, or let go where you started and tap one.
 
 Photos are 4:3 under a thin top line (16:9, filling the screen, in settings);
 videos fill the screen at 1080p or 720p, 30 frames a second.
+
+## y2k
+
+The last filter, **y2k**, is the 2016 split edit: the picture takes the left
+67 %, and the right 33 % shows the same picture squashed to half its width:
+in tall pixels, blurred, or clear. The viewfinder shows the split and the
+colour live.
+
+Six looks, read off real y2k edits: pastel (a dusty rose fade with a glow),
+vintage, washed, dusk, drain (crunchy grain, purple-red) and ether. With
+settings › y2k › look on "every shot", each photo gets another look, and the
+viewfinder shows the next one as soon as you shoot; the strip and the sticker
+set can change every shot too, or stay fixed.
+
+The saved photo gets stickers: a photo has twelve places for them (corners,
+edges, beside the subject, the strip, the seam), and each photo fills a few
+(settings › y2k › stickers, 0 to 6), all from one set: y2k, pixel, draincore,
+chrome, sigil, aero, sparkle, 2016 tumblr. They are original drawings
+(`tools/stickers.py` draws them as SVG, `tools/render_stickers.py` renders
+them with Chrome to `app/assets/stickers`).
 
 ## Keys
 

@@ -78,6 +78,9 @@ public class CameraActivity extends Activity implements Gl.Listener, Cam.Listene
     private String lastMime;
     private long lastKey;
     private boolean ledsLit;
+    // y2k: the look, the strip and the sticker set the next photo gets
+    private int y2kLook, y2kStrip, y2kSet;
+    private final java.util.Random rnd = new java.util.Random();
     private boolean learning;
     private float zoom = 1f;
 
@@ -95,7 +98,11 @@ public class CameraActivity extends Activity implements Gl.Listener, Cam.Listene
         grid = Math.max(0, Math.min(3, L.getInt(this, "grid", 0)));
         theme = Theme.get(this);
         // a theme and its filter go together (the user, 2026-11-28): the theme decides
-        if (filter != 0) filter = Theme.index(theme.key) + 1;
+        if (filter != 0 && filter != Grade.Y2K) filter = Theme.index(theme.key) + 1;
+        y2kLook = Math.max(0, Math.min(Grade.LOOKS.length - 1, L.getInt(this, "y2kNow", 0)));
+        y2kStrip = Math.max(0, Math.min(Grade.STRIPS.length - 1, L.getInt(this, "y2kStripNow", 0)));
+        y2kSet = Math.max(0, Math.min(Stickers.SETS.length - 1, L.getInt(this, "y2kSetNow", 0)));
+        settleY2k();
         L.putInt(this, "filter", filter);
         if (Intent.ACTION_MAIN.equals(getIntent().getAction()) || getIntent().getAction() == null) {
             // a plain launch keeps the mode; the camera shortcuts ask for one
@@ -138,7 +145,8 @@ public class CameraActivity extends Activity implements Gl.Listener, Cam.Listene
         cam = new Cam(this, this);
         cam.setTorch(torch);
         gl = new Gl(this);
-        gl.setFilter(filter, filter, 0);
+        gl.setFilter(param(filter), param(filter), 0);
+        gl.setStrip(y2kStrip);
         gl.setGround(theme.bg);
 
         orient = new OrientationEventListener(this) {
@@ -391,7 +399,13 @@ public class CameraActivity extends Activity implements Gl.Listener, Cam.Listene
     // ---------------------------------------------------------------- what the Hud shows
 
     String filterName() {
+        if (filter == Grade.Y2K) return "y2k · " + Grade.LOOKS[y2kLook];
         return Grade.NAMES[filter];
+    }
+
+    /** a filter's recipe in Grade.P: y2k is its current look */
+    private int param(int f) {
+        return f == Grade.Y2K ? Grade.Y2K_BASE + y2kLook : f;
     }
 
     int filter() {
@@ -549,14 +563,22 @@ public class CameraActivity extends Activity implements Gl.Listener, Cam.Listene
      * is theme i's filter.
      */
     void chooseFilter(final int f) {
-        if (f > 0) setThemeOnly(f - 1);
+        // the themes' filters bring their themes; y2k and no filter keep the one there is
+        if (f > 0 && f <= Theme.ALL.length) setThemeOnly(f - 1);
         if (f == filter) {
             hud.showFilter();
             return;
         }
-        final int old = filter;
+        int was = param(filter);
         filter = f;
         L.putInt(this, "filter", f);
+        fadeTo(was, param(f));
+        hud.showFilter();
+        hud.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+    }
+
+    /** the picture's recipe cross-fades from one to the other (the split comes halfway) */
+    private void fadeTo(final int old, final int f) {
         if (filterFade != null) filterFade.cancel();
         filterFade = ValueAnimator.ofFloat(0f, 1f);
         filterFade.setDuration(Math.max(1, Motion.ms(320)));
@@ -569,8 +591,56 @@ public class CameraActivity extends Activity implements Gl.Listener, Cam.Listene
             }
         });
         filterFade.start();
-        hud.showFilter();
-        hud.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+    }
+
+    /** the settings' fixed choices take hold now (an "every shot" one keeps what is there) */
+    private void settleY2k() {
+        int look = L.getInt(this, "y2kLook", 0), strip = L.getInt(this, "y2kStrip", 0), set = L.getInt(this, "y2kSet", 0);
+        if (look > 0) y2kLook = Math.min(Grade.LOOKS.length - 1, look - 1);
+        if (strip > 0) y2kStrip = Math.min(Grade.STRIPS.length - 1, strip - 1);
+        if (set > 0) y2kSet = Math.min(Stickers.SETS.length - 1, set - 1);
+    }
+
+    /** settings › y2k changed */
+    void onY2kChanged() {
+        int was = param(filter);
+        settleY2k();
+        saveY2k();
+        if (gl != null) {
+            gl.setStrip(y2kStrip);
+            if (param(filter) != was) fadeTo(was, param(filter));
+        }
+        hud.invalidate();
+    }
+
+    private void saveY2k() {
+        L.putInt(this, "y2kNow", y2kLook);
+        L.putInt(this, "y2kStripNow", y2kStrip);
+        L.putInt(this, "y2kSetNow", y2kSet);
+    }
+
+    /** another one, not the one there is */
+    private int other(int now, int n) {
+        return n < 2 ? now : (now + 1 + rnd.nextInt(n - 1)) % n;
+    }
+
+    /**
+     * After a y2k shot: the next look, strip and sticker set, where the settings
+     * say "every shot". The viewfinder shows the next look at once.
+     */
+    private void nextY2k() {
+        if (filter != Grade.Y2K) return;
+        int was = param(filter);
+        if (L.getInt(this, "y2kLook", 0) == 0) y2kLook = other(y2kLook, Grade.LOOKS.length);
+        if (L.getInt(this, "y2kStrip", 0) == 0) y2kStrip = other(y2kStrip, Grade.STRIPS.length);
+        if (L.getInt(this, "y2kSet", 0) == 0) y2kSet = other(y2kSet, Stickers.SETS.length);
+        settleY2k();
+        saveY2k();
+        gl.setStrip(y2kStrip);
+        if (param(filter) != was) {
+            fadeTo(was, param(filter));
+            hud.showFilter();
+        }
     }
 
     void nextFilter(int dir) {
@@ -600,6 +670,11 @@ public class CameraActivity extends Activity implements Gl.Listener, Cam.Listene
 
     void focus(float u, float v) {
         if (!ready || info == null) return;
+        // y2k: the left 67 % is the frame's middle, the strip that middle squashed
+        if (filter == Grade.Y2K) {
+            float sp = Shaders.SPLIT, lead = 0.5f - sp / 2f;
+            u = u < sp ? u + lead : lead + (u - sp) / (1f - sp) * sp;
+        }
         // the picture on screen is trimmed to its place, and a mirror for selfies
         RectF r = hud.image();
         float fa = info.preview.getHeight() / (float) info.preview.getWidth();
@@ -719,7 +794,11 @@ public class CameraActivity extends Activity implements Gl.Listener, Cam.Listene
 
     private Saver.Shot shot() {
         Saver.Shot s = new Saver.Shot();
-        s.filter = filter;
+        s.filter = param(filter);
+        s.side = y2kStrip;
+        s.stickers = Math.max(0, Math.min(6, L.getInt(this, "y2kStickers", 3)));
+        s.stickerSet = y2kSet;
+        s.seed = rnd.nextLong();
         s.mirror = front && mirrorSelfies();
         s.stamp = Watermark.on(this);
         s.when = System.currentTimeMillis();
@@ -733,6 +812,7 @@ public class CameraActivity extends Activity implements Gl.Listener, Cam.Listene
         shots.add(shot());
         cam.shoot(deviceDeg);
         hud.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        nextY2k();
     }
 
     private final Runnable tick = new Runnable() {
@@ -838,6 +918,8 @@ public class CameraActivity extends Activity implements Gl.Listener, Cam.Listene
         if (!recording) return;
         recording = false;
         stopping = true;
+        // the next clip gets the next look (a running clip keeps its own)
+        nextY2k();
         hud.invalidate();
         new Thread(new Runnable() {
             @Override

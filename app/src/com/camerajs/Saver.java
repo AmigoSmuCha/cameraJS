@@ -46,10 +46,14 @@ final class Saver {
 
     /** how one photo is to be finished, fixed when the shutter was pressed */
     static final class Shot {
+        /** filter: a recipe of Grade.P (the y2k looks split the photo) */
         int filter, quality;
         boolean mirror, stamp;
         long when;
         Theme theme;
+        // y2k: the strip (Grade.STRIPS), how many stickers, from which set, placed by seed
+        int side, stickers, stickerSet;
+        long seed;
     }
 
     static final String FOLDER = "DCIM/Camera";
@@ -102,8 +106,12 @@ final class Saver {
                     }
                 });
         if (s.filter != 0 || s.mirror) {
-            Bitmap graded = gl.grade(bmp, s.filter, s.mirror);
+            Bitmap graded = gl.grade(bmp, s.filter, s.mirror, s.side);
             if (graded != null) bmp = graded;
+        }
+        if (Grade.split(s.filter) && s.stickers > 0) {
+            // the stickers come only on the saved photo, under the watermark
+            Stickers.draw(app, new Canvas(bmp), bmp.getWidth(), bmp.getHeight(), s.stickerSet, s.stickers, s.seed);
         }
         if (s.stamp) {
             Canvas cv = new Canvas(bmp);
