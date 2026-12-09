@@ -37,8 +37,8 @@ colour live.
 Six looks, read off real y2k edits: pastel (a dusty rose fade with a glow),
 vintage, washed, dusk, drain (crunchy grain, purple-red) and ether. With
 settings › y2k › look on "every shot", each photo gets another look, and the
-viewfinder shows the next one as soon as you shoot; the strip and the sticker
-set can change every shot too, or stay fixed.
+viewfinder shows the next one as soon as you shoot; the strip can change every
+shot too, or stay fixed.
 
 The saved photo can get stickers in twelve places (settings › y2k ›
 stickers, 0 to 6), all from the photo's own look, so they sit in its colours.
