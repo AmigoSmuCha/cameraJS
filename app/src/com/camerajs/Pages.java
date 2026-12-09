@@ -33,8 +33,9 @@ import java.util.List;
 final class Pages extends FrameLayout {
     private final CameraActivity a;
     private final float dp;
-    private final LinearLayout main, mark;
-    private final Bar mainBar, markBar;
+    private final LinearLayout main, mark, stk;
+    private final Bar mainBar, markBar, stkBar;
+    private final StickerManager stickers;
     private final SettingsPage mainList, markList;
     private final Preview preview;
     private final EditText words;
@@ -101,6 +102,20 @@ final class Pages extends FrameLayout {
         mark.setVisibility(GONE);
         addView(mark, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
+        stk = new LinearLayout(act);
+        stk.setOrientation(LinearLayout.VERTICAL);
+        stkBar = new Bar(act, "sticker manager", "back", new Runnable() {
+            @Override
+            public void run() {
+                back();
+            }
+        });
+        stk.addView(stkBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.round(48 * dp)));
+        stickers = new StickerManager(act);
+        stk.addView(stickers, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        stk.setVisibility(GONE);
+        addView(stk, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
         buildMain();
         buildMark();
         setTheme(t);
@@ -112,10 +127,18 @@ final class Pages extends FrameLayout {
     void showSettings() {
         main.setVisibility(VISIBLE);
         mark.setVisibility(GONE);
+        stk.setVisibility(GONE);
         refresh();
         setAlpha(0f);
         setVisibility(VISIBLE);
         animate().alpha(1f).setDuration(Math.max(1, Motion.ms(160))).start();
+    }
+
+    private void showStickers() {
+        stk.setVisibility(VISIBLE);
+        main.setVisibility(GONE);
+        stickers.relayout();
+        refresh();
     }
 
     private void showMark() {
@@ -141,6 +164,13 @@ final class Pages extends FrameLayout {
             doneWords();
             return;
         }
+        if (stk.getVisibility() == VISIBLE) {
+            if (stickers.back()) return;
+            stk.setVisibility(GONE);
+            main.setVisibility(VISIBLE);
+            refresh();
+            return;
+        }
         if (mark.getVisibility() == VISIBLE) {
             mark.setVisibility(GONE);
             main.setVisibility(VISIBLE);
@@ -156,6 +186,8 @@ final class Pages extends FrameLayout {
         preview.invalidate();
         mainBar.invalidate();
         markBar.invalidate();
+        stkBar.invalidate();
+        if (stk.getVisibility() == VISIBLE) stickers.relayout();
     }
 
     void setTheme(Theme th) {
@@ -163,6 +195,8 @@ final class Pages extends FrameLayout {
         setBackgroundColor(th.bg);
         main.setBackgroundColor(th.bg);
         mark.setBackgroundColor(th.bg);
+        stk.setBackgroundColor(th.bg);
+        stickers.setTheme(th);
         mainList.setTheme(th);
         markList.setTheme(th);
         GradientDrawable g = new GradientDrawable();
@@ -182,6 +216,8 @@ final class Pages extends FrameLayout {
         markList.setLook(face, s);
         mainBar.setScale(s);
         markBar.setScale(s);
+        stkBar.setScale(s);
+        stickers.setLook(face, s);
         int w = getResources().getDisplayMetrics().widthPixels;
         preview.getLayoutParams().height = Math.round((w - 28 * dp) * 0.5f + 16 * dp);
         preview.requestLayout();
@@ -373,12 +409,36 @@ final class Pages extends FrameLayout {
         strips[0] = "every shot";
         System.arraycopy(Grade.STRIPS, 0, strips, 1, Grade.STRIPS.length);
         r.add(choice("strip", "the squashed third beside the picture", strips, "y2kStrip", 0, y2kChanged));
-        r.add(choice("stickers", "how many land on each photo (on the saved photo, not the viewfinder)",
+        r.add(choice("stickers", "how many land on each photo, from its look's own (on the saved photo, not the viewfinder)",
                 new String[]{"none", "1", "2", "3", "4", "5", "6"}, "y2kStickers", 3, null));
-        String[] sets = new String[Stickers.SET_NAMES.length + 1];
-        sets[0] = "every shot";
-        System.arraycopy(Stickers.SET_NAMES, 0, sets, 1, Stickers.SET_NAMES.length);
-        r.add(choice("sticker set", "each photo takes all its stickers from one set", sets, "y2kSet", 0, y2kChanged));
+        r.add(new SettingsPage.Row() {
+            public String label() { return "import stickers"; }
+            public String desc() {
+                if (!a.stickerNote.isEmpty()) return a.stickerNote;
+                return "a zip of images; its stickers.txt says which look each belongs to";
+            }
+            public String value() { return "choose a zip ›"; }
+            public void step(int dir) {
+                a.pickStickerZip();
+            }
+        });
+        r.add(new SettingsPage.Row() {
+            public String label() { return "sticker manager"; }
+            public String desc() {
+                int n = Stickers.total(c);
+                if (n == 0) return "none yet: import a zip first";
+                StringBuilder b = new StringBuilder();
+                for (String l : Grade.LOOKS) {
+                    if (b.length() > 0) b.append(", ");
+                    b.append(l).append(' ').append(Stickers.count(c, l));
+                }
+                return b.toString();
+            }
+            public String value() { return "open ›"; }
+            public void step(int dir) {
+                showStickers();
+            }
+        });
 
         r.add(head("back lights"));
         r.add(new SettingsPage.Row() {

@@ -27,6 +27,7 @@ import android.view.OrientationEventListener;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
+import android.widget.Toast;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -79,7 +80,7 @@ public class CameraActivity extends Activity implements Gl.Listener, Cam.Listene
     private long lastKey;
     private boolean ledsLit;
     // y2k: the look, the strip and the sticker set the next photo gets
-    private int y2kLook, y2kStrip, y2kSet;
+    private int y2kLook, y2kStrip;
     private final java.util.Random rnd = new java.util.Random();
     private boolean learning;
     private float zoom = 1f;
@@ -101,7 +102,8 @@ public class CameraActivity extends Activity implements Gl.Listener, Cam.Listene
         if (filter != 0 && filter != Grade.Y2K) filter = Theme.index(theme.key) + 1;
         y2kLook = Math.max(0, Math.min(Grade.LOOKS.length - 1, L.getInt(this, "y2kNow", 0)));
         y2kStrip = Math.max(0, Math.min(Grade.STRIPS.length - 1, L.getInt(this, "y2kStripNow", 0)));
-        y2kSet = Math.max(0, Math.min(Stickers.SETS.length - 1, L.getInt(this, "y2kSetNow", 0)));
+        // the generated sticker sets are gone: so is their choice
+        L.p(this).edit().remove("y2kSet").remove("y2kSetNow").apply();
         settleY2k();
         L.putInt(this, "filter", filter);
         if (Intent.ACTION_MAIN.equals(getIntent().getAction()) || getIntent().getAction() == null) {
@@ -595,10 +597,9 @@ public class CameraActivity extends Activity implements Gl.Listener, Cam.Listene
 
     /** the settings' fixed choices take hold now (an "every shot" one keeps what is there) */
     private void settleY2k() {
-        int look = L.getInt(this, "y2kLook", 0), strip = L.getInt(this, "y2kStrip", 0), set = L.getInt(this, "y2kSet", 0);
+        int look = L.getInt(this, "y2kLook", 0), strip = L.getInt(this, "y2kStrip", 0);
         if (look > 0) y2kLook = Math.min(Grade.LOOKS.length - 1, look - 1);
         if (strip > 0) y2kStrip = Math.min(Grade.STRIPS.length - 1, strip - 1);
-        if (set > 0) y2kSet = Math.min(Stickers.SETS.length - 1, set - 1);
     }
 
     /** settings › y2k changed */
@@ -616,7 +617,6 @@ public class CameraActivity extends Activity implements Gl.Listener, Cam.Listene
     private void saveY2k() {
         L.putInt(this, "y2kNow", y2kLook);
         L.putInt(this, "y2kStripNow", y2kStrip);
-        L.putInt(this, "y2kSetNow", y2kSet);
     }
 
     /** another one, not the one there is */
@@ -625,7 +625,7 @@ public class CameraActivity extends Activity implements Gl.Listener, Cam.Listene
     }
 
     /**
-     * After a y2k shot: the next look, strip and sticker set, where the settings
+     * After a y2k shot: the next look and strip, where the settings
      * say "every shot". The viewfinder shows the next look at once.
      */
     private void nextY2k() {
@@ -633,7 +633,6 @@ public class CameraActivity extends Activity implements Gl.Listener, Cam.Listene
         int was = param(filter);
         if (L.getInt(this, "y2kLook", 0) == 0) y2kLook = other(y2kLook, Grade.LOOKS.length);
         if (L.getInt(this, "y2kStrip", 0) == 0) y2kStrip = other(y2kStrip, Grade.STRIPS.length);
-        if (L.getInt(this, "y2kSet", 0) == 0) y2kSet = other(y2kSet, Stickers.SETS.length);
         settleY2k();
         saveY2k();
         gl.setStrip(y2kStrip);
@@ -797,7 +796,7 @@ public class CameraActivity extends Activity implements Gl.Listener, Cam.Listene
         s.filter = param(filter);
         s.side = y2kStrip;
         s.stickers = Math.max(0, Math.min(6, L.getInt(this, "y2kStickers", 3)));
-        s.stickerSet = y2kSet;
+        s.look = y2kLook;  // its stickers come from the look's own
         s.seed = rnd.nextLong();
         s.mirror = front && mirrorSelfies();
         s.stamp = Watermark.on(this);
@@ -1011,6 +1010,52 @@ public class CameraActivity extends Activity implements Gl.Listener, Cam.Listene
         if (ours(code)) return true;
         return super.onKeyUp(code, e);
     }
+
+    // ---------------------------------------------------------------- stickers
+
+    private static final int PICK_STICKERS = 41;
+
+    /** settings › y2k › import stickers: the system's file picker, for a zip */
+    void pickStickerZip() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/zip", "application/x-zip-compressed",
+                "application/x-zip", "application/octet-stream"});
+        try {
+            startActivityForResult(i, PICK_STICKERS);
+        } catch (Throwable e) {
+            L.note(this, e);
+            Toast.makeText(this, "no file picker on this phone", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != PICK_STICKERS || res != RESULT_OK || data == null || data.getData() == null) return;
+        final android.net.Uri uri = data.getData();
+        stickerNote = "importing…";
+        pages.refresh();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final Stickers.Result r = Stickers.importZip(getApplicationContext(), uri);
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        stickerNote = r.say();
+                        pages.refresh();
+                        Toast.makeText(CameraActivity.this, r.say(), Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
+        }, "sticker-import").start();
+    }
+
+    /** what the last import did, for the settings row */
+    String stickerNote = "";
 
     @Override
     @SuppressWarnings("deprecation")

@@ -52,7 +52,7 @@ final class Saver {
         long when;
         Theme theme;
         // y2k: the strip (Grade.STRIPS), how many stickers, from which set, placed by seed
-        int side, stickers, stickerSet;
+        int side, stickers, look;
         long seed;
     }
 
@@ -111,7 +111,7 @@ final class Saver {
         }
         if (Grade.split(s.filter) && s.stickers > 0) {
             // the stickers come only on the saved photo, under the watermark
-            Stickers.draw(app, new Canvas(bmp), bmp.getWidth(), bmp.getHeight(), s.stickerSet, s.stickers, s.seed);
+            Stickers.draw(app, new Canvas(bmp), bmp.getWidth(), bmp.getHeight(), s.look, s.stickers, s.seed);
         }
         if (s.stamp) {
             Canvas cv = new Canvas(bmp);

@@ -41,8 +41,18 @@ viewfinder shows the next one as soon as you shoot; the strip and the sticker
 set can change every shot too, or stay fixed.
 
 The saved photo can get stickers in twelve places (settings › y2k ›
-stickers, 0 to 6), from one set. The app ships no stickers of its own: the
-user's sticker bank is being cut out and sorted by look, to come next.
+stickers, 0 to 6), all from the photo's own look, so they sit in its colours.
+The app ships no stickers: **settings › y2k › import stickers** takes a zip of
+your own (webp, png or jpg). The zip's `stickers.txt` says where each one
+belongs, one line each:
+
+    name | look[, look]        looks: pastel, vintage, washed, dusk, drain, ether
+
+A sticker it doesn't name goes by its folder (`stickers/drain/x.webp`), else
+to "unsorted". **Settings › y2k › sticker manager** shows them under a header
+per look; tap one to put it in or take it out of a look, leave it out, or
+delete it. Importing again replaces the images and keeps what you changed by
+hand.
 
 ## Keys
 
