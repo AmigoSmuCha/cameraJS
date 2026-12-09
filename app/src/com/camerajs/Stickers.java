@@ -61,6 +61,8 @@ final class Stickers {
                 o.pixel = "1".equals(p[5]);
                 out.add(o);
             }
+        } catch (java.io.FileNotFoundException e) {
+            // no stickers bundled (the user's bank comes separately)
         } catch (Throwable e) {
             L.note(c, e);
         }

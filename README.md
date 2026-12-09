@@ -40,12 +40,9 @@ settings › y2k › look on "every shot", each photo gets another look, and the
 viewfinder shows the next one as soon as you shoot; the strip and the sticker
 set can change every shot too, or stay fixed.
 
-The saved photo gets stickers: a photo has twelve places for them (corners,
-edges, beside the subject, the strip, the seam), and each photo fills a few
-(settings › y2k › stickers, 0 to 6), all from one set: y2k, pixel, draincore,
-chrome, sigil, aero, sparkle, 2016 tumblr. They are original drawings
-(`tools/stickers.py` draws them as SVG, `tools/render_stickers.py` renders
-them with Chrome to `app/assets/stickers`).
+The saved photo can get stickers in twelve places (settings › y2k ›
+stickers, 0 to 6), from one set. The app ships no stickers of its own: the
+user's sticker bank is being cut out and sorted by look, to come next.
 
 ## Keys
 
